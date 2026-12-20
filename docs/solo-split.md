@@ -25,4 +25,6 @@ Each job passes a check of the recipient scripts, amounts, Bitcoin block commitm
 
 Run [the two-miner regtest harness](../scripts/p1/README.md) to exercise the actual Hydrapool binary against Bitcoin Core 31.1. It checks first jobs, a reconnect, cross-session rejection, two confirmed blocks and a fee-bearing transaction in each block. Separate runs cover zero and 150 basis points. The harness runs without a Gate Authority or Pool Adapter.
 
+The `reject` case makes a test RPC endpoint reject two proposal requests. Both miners authorize, and neither receives a job.
+
 This profile has been qualified on isolated regtest. A public mainnet pool needs its own deployment, operator terms, review of payout addresses and service availability, and mainnet evidence. The full Gate journey with this profile is a separate milestone.

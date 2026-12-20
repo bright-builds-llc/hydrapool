@@ -20,9 +20,14 @@ source "$repo_root/scripts/hydra-regtest-stack.sh"
 for tool in node python3 jq openssl codesign shasum nc curl; do
     require_command "$tool"
 done
+reject_proposals=false
 fee_bps=${1:-210}
+if [[ "$fee_bps" == reject ]]; then
+    reject_proposals=true
+    fee_bps=210
+fi
 if [[ ! "$fee_bps" =~ ^(0|[1-9][0-9]{0,3})$ || $# -gt 1 ]]; then
-    echo "Usage: bash scripts/p1/regtest.sh [0-9999]" >&2
+    echo "Usage: bash scripts/p1/regtest.sh [0-9999|reject]" >&2
     exit 2
 fi
 
@@ -41,6 +46,15 @@ cleanup() {
         done
     fi
     stop_hydra || code=1
+    if [[ -n "${proxy_pid:-}" ]] && kill -0 "$proxy_pid" 2>/dev/null; then
+        kill "$proxy_pid"
+        if wait "$proxy_pid"; then
+            :
+        else
+            proxy_exit=$?
+            if [[ "$proxy_exit" -ne 143 ]]; then code=1; fi
+        fi
+    fi
     stop_bitcoind || code=1
     rm -r "$integration_root"
     exit "$code"
@@ -68,7 +82,20 @@ start_stack() {
     payout_address=$(bitcoin_rpc getnewaddress "" bech32)
     second_address=$(bitcoin_rpc getnewaddress "" bech32m)
     service_address=$(bitcoin_rpc getnewaddress "" bech32)
+    if [[ "$reject_proposals" == true ]]; then
+        local actual_rpc_port="$rpc_port"
+        local proxy_port
+        proxy_port=$(free_port)
+        P1_PROXY_PORT="$proxy_port" P1_UPSTREAM_RPC="$actual_rpc_port" \
+            P1_REJECT_COUNT_FILE="$integration_root/rejected-count" \
+            node "$fork_root/scripts/p1/reject-proposal-rpc.mjs" \
+            >"$integration_root/proxy.log" 2>&1 &
+        proxy_pid=$!
+        wait_for_port "$proxy_port"
+        rpc_port=$proxy_port
+    fi
     render_hydra_config "$repo_root/integration/hydra-solo/config.toml.template" "$integration_root"
+    if [[ "$reject_proposals" == true ]]; then rpc_port=$actual_rpc_port; fi
     awk -v service="$service_address" -v bps="$fee_bps" -v rpc_user="$rpc_user" -v rpc_password="$rpc_password" '
       /^(require_job_admission|job_admission_timeout_ms|job_admission_max_concurrency|block_submission_timeout_ms) =/ { next }
       { print }
@@ -92,6 +119,12 @@ start_stack() {
 echo 'Starting isolated Core and Hydra on regtest.' >&2
 start_stack >"$integration_root/stack.log" 2>&1
 step="checking jobs and accepted blocks"
-P1_USER="$rpc_user" P1_PASSWORD="$rpc_password" P1_RPC="$rpc_port" P1_PORT="$stratum_port" \
-    P1_A="$payout_address" P1_B="$second_address" P1_SERVICE="$service_address" P1_FEE="$fee_bps" \
-    node "$fork_root/scripts/p1/verify.mjs"
+if [[ "$reject_proposals" == true ]]; then
+    P1_PORT="$stratum_port" P1_A="$payout_address" P1_B="$second_address" \
+        P1_REJECT_COUNT_FILE="$integration_root/rejected-count" \
+        node "$fork_root/scripts/p1/verify-rejection.mjs"
+else
+    P1_USER="$rpc_user" P1_PASSWORD="$rpc_password" P1_RPC="$rpc_port" P1_PORT="$stratum_port" \
+        P1_A="$payout_address" P1_B="$second_address" P1_SERVICE="$service_address" P1_FEE="$fee_bps" \
+        node "$fork_root/scripts/p1/verify.mjs"
+fi

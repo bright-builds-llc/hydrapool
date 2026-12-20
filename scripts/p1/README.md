@@ -10,9 +10,12 @@ Use Node.js 24, the fork's Rust toolchain, and the tools required by the [Gate's
 cargo build --bin hydrapool
 bash scripts/p1/regtest.sh
 bash scripts/p1/regtest.sh 0
+bash scripts/p1/regtest.sh reject
 ```
 
 The default rate is 210 basis points. A positive integer argument up to 9999 selects a different startup rate. Zero selects the original single-address, zero-fee configuration as a separate control. Each invocation starts with a new database, so changing this argument exercises independent policies across runs.
+
+`reject` starts a loopback RPC proxy that returns a non-success Bitcoin Core proposal response. Two miners authorize, and the check requires two rejected proposals with no jobs delivered.
 
 ## Expected results
 
