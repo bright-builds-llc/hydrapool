@@ -11,7 +11,7 @@ pool_binary=${HYDRAPOOL_BINARY:-$hydra_target_dir/debug/hydrapool}
     echo "Build hydrapool first." >&2
     exit 1
 }
-# shellcheck source=../bitaxe-turnstile-system/scripts/hydra-regtest-stack.sh
+# shellcheck source=hydra-regtest-stack.sh
 source "$repo_root/scripts/hydra-regtest-stack.sh"
 for tool in node python3 jq shasum nc curl; do
     require_command "$tool"

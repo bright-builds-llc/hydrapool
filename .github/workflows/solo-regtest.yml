@@ -48,7 +48,7 @@ jobs:
           cargo clippy --locked --all-targets --all-features -- -D warnings
           cargo build --locked --all-targets --all-features
           cargo test --locked --all-features
-          shellcheck -x -P gate/scripts -e SC1091 scripts/p1/*.sh
+          shellcheck -x -P gate/scripts scripts/p1/*.sh
       - name: Run independent regtest workflows
         env:
           GATE_ROOT: ${{ github.workspace }}/gate
