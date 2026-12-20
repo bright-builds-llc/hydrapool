@@ -292,6 +292,8 @@ async fn main() -> ExitCode {
             .chain_store_handle(chain_store_handle_for_stratum)
             .wait_for_chain_sync(stratum_config.wait_for_chain_sync)
             .mode(stratum_config.mode)
+            .regtest_scaled_difficulty(stratum_config.regtest_scaled_difficulty)
+            .block_submission_timeout_ms(stratum_config.block_submission_timeout_ms)
             .solo_split(
                 stratum_config.solo_split,
                 stratum_config.fee.unwrap_or_default(),

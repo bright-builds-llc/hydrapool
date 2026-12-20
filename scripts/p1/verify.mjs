@@ -36,19 +36,21 @@ async function rpc(method, ...params) {
     return data.result;
 }
 
-async function connect(label, address) {
-    const socket = createConnection({ host: "127.0.0.1", port: Number(env.P1_PORT) });
+async function connect(label, address, port = Number(env.P1_PORT), expectedRate = rate) {
+    const socket = createConnection({ host: "127.0.0.1", port });
     clients.add(socket);
     socket.setTimeout(30000, () => socket.destroy());
     const lines = createInterface({ input: socket })[Symbol.asyncIterator]();
     const username = address + ".solo";
     const queue = [];
+    const difficulties = [];
     let id = 0;
 
     async function receive() {
         const { value, done } = await lines.next();
         check(!done, label + " closed unexpectedly");
         const message = JSON.parse(value);
+        if (message.method === "mining.set_difficulty") difficulties.push(message.params[0]);
         if (message.method === "mining.notify") queue.push(message.params);
         return message;
     }
@@ -69,6 +71,8 @@ async function connect(label, address) {
     return {
         label,
         address,
+        expectedRate,
+        difficulties,
         close() {
             socket.destroy();
         },
@@ -133,7 +137,7 @@ async function templateFor(txid) {
     check(false, "fee transaction absent from template");
 }
 
-function validateOutputs(tx, winner, template) {
+function validateOutputs(tx, winner, template, rate) {
     const total = template.coinbasevalue;
     const service = Math.floor((total * rate) / 10000);
     check(tx.vout.length === (rate ? 5 : 4), "unexpected output count");
@@ -162,12 +166,12 @@ async function checkJob(client, template) {
             continue;
         if (template.transactions.length && job[4].length === 0) continue;
         const decoded = await rpc("decoderawtransaction", variant.coinbase, false);
-        validateOutputs(decoded, client.address, template);
+        validateOutputs(decoded, client.address, template, client.expectedRate);
         return variant;
     }
 }
 
-async function mine(winner, maybePeer, fee) {
+async function mine(winner, maybePeer, fee, samePolicy = true) {
     stage = "building fee transaction " + winner.label;
     const txid = await payFee(fee);
     const template = await templateFor(txid);
@@ -175,7 +179,7 @@ async function mine(winner, maybePeer, fee) {
     const variant = await checkJob(winner, template);
     if (maybePeer) await checkJob(maybePeer, template);
     const solution = solve(variant);
-    if (maybePeer) {
+    if (maybePeer && samePolicy) {
         stage = "testing cross-session rejection " + winner.label;
         const wrong = await maybePeer.submit(variant.job, solution.nonce);
         check(wrong.error?.[0] === 21, "expected job-not-found for the other session");
@@ -194,7 +198,7 @@ async function mine(winner, maybePeer, fee) {
         stats.totalfee === fee && stats.subsidy + fee === template.coinbasevalue,
         "fee or subsidy mismatch",
     );
-    const outputs = validateOutputs(block.tx[0], winner.address, template);
+    const outputs = validateOutputs(block.tx[0], winner.address, template, winner.expectedRate);
     return { worker: winner.label, height: block.height, feeSats: fee, ...outputs };
 }
 
@@ -213,8 +217,28 @@ async function verify() {
         );
         return;
     }
+    if (env.P1_SCENARIO === "policy") {
+        const existing = await connect("A", env.P1_A);
+        await checkJob(existing, initial);
+        const enrolled = await connect("B", env.P1_B, Number(env.P1_SECOND_PORT), 150);
+        await checkJob(enrolled, initial);
+        const first = await mine(enrolled, existing, 1047, false);
+        const second = await mine(existing, enrolled, 1048, false);
+        check(second.height === first.height + 1, "nonconsecutive policy heights");
+        console.log(JSON.stringify({
+            network: "regtest", concurrentPolicies: true,
+            confirmedBlocks: [{...first, basisPoints: 150}, {...second, basisPoints: 210}],
+        }));
+        return;
+    }
     const [a, b] = await Promise.all([connect("A", env.P1_A), connect("B", env.P1_B)]);
     await Promise.all([checkJob(a, initial), checkJob(b, initial)]);
+    if (env.P1_SCENARIO === "scaled") {
+        check(a.difficulties[0] === 1e-10 && b.difficulties[0] === 1e-10, "fractional difficulty mismatch");
+        console.log(JSON.stringify({network: "regtest", advertisedDifficulty: 1e-10, clients: 2}));
+        return;
+    }
+    check(a.difficulties[0] === 1 && b.difficulties[0] === 1, "unexpected default difficulty");
     const first = await mine(a, b, 1047);
     stage = "reconnecting worker B";
     b.close();

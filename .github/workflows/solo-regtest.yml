@@ -1,0 +1,61 @@
+name: Hydrapool solo regression
+on:
+  push:
+    branches: [main, codex/p1-solo-pool]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: solo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: bright-builds-llc/bitaxe-turnstile-system
+          ref: f409c965cb8065a4baafafc10f00881f823dc3c1
+          path: gate
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            integration/hydra-solo
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          toolchain: 1.91.1
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Install loopback probe
+        run: sudo apt-get update && sudo apt-get install -y netcat-openbsd
+      - name: Check Rust and shell
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --locked --all-targets --all-features -- -D warnings
+          cargo build --locked --all-targets --all-features
+          cargo test --locked --all-features
+          shellcheck -x -P gate/scripts -e SC1091 scripts/p1/*.sh
+      - name: Run independent regtest workflows
+        env:
+          GATE_ROOT: ${{ github.workspace }}/gate
+        run: |
+          bash scripts/p1/regtest.sh 210
+          bash scripts/p1/regtest.sh 0
+          bash scripts/p1/regtest.sh scaled
+          bash scripts/p1/regtest.sh policy
+          bash scripts/p1/regtest.sh reject
+          bash scripts/p1/malformed.sh

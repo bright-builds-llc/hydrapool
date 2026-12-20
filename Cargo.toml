@@ -40,10 +40,10 @@ tokio = { version = "1.0", features = ["full"] }
 # Must stay on the same version as p2poolv2_lib's rocksdb, so both use one
 # build. Only used by legacy_store_migration.
 rocksdb = { version = "0.25.0", features = ["multi-threaded-cf"] }
-p2poolv2_lib = { git = "https://github.com/bright-builds-llc/p2poolv2", package = "p2poolv2_lib", rev = "be7da322e4bc044417c89acebabb7386ffe232cc", features = ["hydrapool-pplns-accounting"] }
-p2poolv2_cli = { git = "https://github.com/bright-builds-llc/p2poolv2", package = "p2poolv2_cli", rev = "be7da322e4bc044417c89acebabb7386ffe232cc" }
-p2poolv2_api = { git = "https://github.com/bright-builds-llc/p2poolv2", package = "p2poolv2_api", rev = "be7da322e4bc044417c89acebabb7386ffe232cc" }
-bitcoindrpc = { git = "https://github.com/bright-builds-llc/p2poolv2", package = "bitcoindrpc", rev = "be7da322e4bc044417c89acebabb7386ffe232cc" }
+p2poolv2_lib = { git = "https://github.com/bright-builds-llc/p2poolv2", package = "p2poolv2_lib", rev = "409540ddb425902b12fa1a26ca05e6528d242f60", features = ["hydrapool-pplns-accounting"] }
+p2poolv2_cli = { git = "https://github.com/bright-builds-llc/p2poolv2", package = "p2poolv2_cli", rev = "409540ddb425902b12fa1a26ca05e6528d242f60" }
+p2poolv2_api = { git = "https://github.com/bright-builds-llc/p2poolv2", package = "p2poolv2_api", rev = "409540ddb425902b12fa1a26ca05e6528d242f60" }
+bitcoindrpc = { git = "https://github.com/bright-builds-llc/p2poolv2", package = "bitcoindrpc", rev = "409540ddb425902b12fa1a26ca05e6528d242f60" }
 
 # p2poolv2_lib = { path = "../p2poolv2/p2poolv2_lib/" }
 # p2poolv2_cli = { path = "../p2poolv2/p2poolv2_cli/" }

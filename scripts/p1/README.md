@@ -1,29 +1,28 @@
-# P1 solo payout rehearsal
+# Isolated solo payout checks
 
-Run from the Hydrapool fork on macOS arm64. This test starts its own pruned Bitcoin Core regtest node, a fresh wallet and the Hydrapool v2.7.0 binary. The clients speak Stratum V1 directly. No management service, Gate Authority, adapter, external wallet or physical miner participates.
+Run in the Bright Builds Hydrapool fork on macOS arm64 or Linux x86_64 or aarch64. Each invocation starts a fresh pruned Bitcoin Core 31.1 regtest node, wallet and loopback pool. Stratum V1 clients connect directly to Hydrapool. No Gate Authority, adapter, external wallet or physical miner is involved.
 
 ## Setup
 
-Use Node.js 24, the fork's Rust toolchain, and the tools required by the [Gate's regtest helper](https://github.com/bright-builds-llc/bitaxe-turnstile-system/blob/f409c965cb8065a4baafafc10f00881f823dc3c1/scripts/hydra-regtest-stack.sh). The harness reads this helper and its configuration template from a sibling `bitaxe-turnstile-system` checkout. Set `GATE_ROOT` to another trusted checkout when needed. Each run downloads and checks the pinned Core archive. The default build directory is `target`. Set `CARGO_TARGET_DIR` for both build and test to use another location.
+Use Node.js 24, Rust 1.91.1, Git, jq, Python 3, nc, tar, curl and shasum. The harness reads the [Gate regtest helper](https://github.com/bright-builds-llc/bitaxe-turnstile-system/blob/f409c965cb8065a4baafafc10f00881f823dc3c1/scripts/hydra-regtest-stack.sh) and configuration template from a sibling `bitaxe-turnstile-system` checkout. Set `GATE_ROOT` to another trusted checkout when needed. Linux archive hashes use [Core 31.1 SHA256SUMS](https://bitcoincore.org/bin/bitcoin-core-31.1/SHA256SUMS). Set `CARGO_TARGET_DIR` consistently for building and running.
 
 ```bash
-cargo build --bin hydrapool
-bash scripts/p1/regtest.sh
+cargo build --locked --bin hydrapool
+bash scripts/p1/regtest.sh 210
 bash scripts/p1/regtest.sh 0
+bash scripts/p1/regtest.sh policy
+bash scripts/p1/regtest.sh scaled
 bash scripts/p1/regtest.sh reject
+bash scripts/p1/malformed.sh
 ```
-
-The default rate is 210 basis points. A positive integer argument up to 9999 selects a different startup rate. Zero selects the original single-address, zero-fee configuration as a separate control. Each invocation starts with a new database, so changing this argument exercises independent policies across runs.
-
-`reject` starts a loopback RPC proxy that returns a non-success Bitcoin Core proposal response. Two miners authorize, and the check requires two rejected proposals with no jobs delivered.
 
 ## Expected results
 
-1. Two simultaneous clients authorize distinct wallet addresses. A uses native SegWit and B uses Taproot. The first jobs must already pay the correct miner, even though A is also the bootstrap address.
-1. A submits the first winning block. B reconnects and wins the next one. For each candidate, Core decodes both workers' fee-bearing jobs. The other worker must receive Stratum error 21 for the winner's job before the owner submits it successfully.
-1. Each resulting active-chain block must match the submitted header, include the expected wallet transaction, and pay exactly the miner and service plus a zero-value witness commitment. The fees of 1,047 and 1,048 satoshis cross a rounding boundary at 210 basis points. At heights 133 and 134 the service should receive 105,000,021 and 105,000,022 satoshis respectively.
-1. The zero-fee control uses A alone and checks one confirmed block with the entire reward going to A.
+- **210** is the default. Two miners receive jobs paying their respective native SegWit and Taproot addresses. Verify the first and subsequent jobs, reject each cross-session submission with error 21, reconnect one worker and confirm both blocks against Core. Transaction fees of 1,047 and 1,048 satoshis straddle a rounding boundary. Service outputs are 105,000,021 and 105,000,022 satoshis. Use another integer from 1 to 9,999 to try a different starting policy.
+- **0** runs a one-client control using the original single-address profile.
+- **policy** keeps two pool processes on the same regtest network with isolated stores and separate ports. A session on the existing 210 bp endpoint remains connected. A new session accepts the 150 bp endpoint. Both workers inspect replacement jobs, and each confirms a block with its original terms. This exercises concurrent versions, not a config reload or a consent UI.
+- **scaled** checks the explicitly enabled CPU rehearsal wire difficulty on two clients. The option requires regtest and `ignore_difficulty = true`. The Gate adapter independently verifies share targets during a Gate rehearsal.
+- **reject** uses an isolated RPC proxy to reject proposals. Two miners must authorize without receiving any jobs during the observation period.
+- **malformed.sh** archives the pinned library in a temporary directory, changes the producer to move one satoshi from the miner to the service and builds a separate test executable. This preserves the total reward. The independent verifier must reject both jobs before delivery. The test requires both rejection diagnostics and two open Stratum sessions receiving zero jobs.
 
-A successful run exits zero and prints a JSON summary with counts and amounts. The runner discards raw logs and wallet state at shutdown. These results cover the controlled regtest environment only. A live rate change, real network conditions and Gate consent require separate tests.
-
-For static checks, run `node --check scripts/p1/verify.mjs`, `shfmt -d scripts/p1/regtest.sh` and `shellcheck -x scripts/p1/regtest.sh` from the fork root with the sibling checkout present.
+Successful runs exit zero and print a redacted JSON summary. The runner cleans up temporary logs, disposable wallet and store on exit. For static checks, run `node --check` on each module and `shfmt -i 4 -d scripts/p1/*.sh` and `shellcheck -x scripts/p1/*.sh` with the sibling checkout present.
