@@ -19,6 +19,9 @@ ignore_difficulty = true
 # fee_address = "<your fee address here>"
 # In basis points, 1% = 100 basis points. Default 0
 # fee = 200
+# Bright Builds solo split: set solo_split = true, choose a fee and fee_address,
+# and remove both donation settings above. See docs/solo-split.md before use.
+# solo_split = true
 zmqpubhashblock = "tcp://127.0.0.1:28334"
 # The network can be "main", "testnet4" or "signet"
 network = "main"

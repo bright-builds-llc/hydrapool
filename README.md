@@ -1,5 +1,20 @@
 # Hydrapool
 
+<!-- bright-builds-rules-readme-badges:begin -->
+
+<!-- Managed upstream by bright-builds-rules. If this badge block needs a fix, open an upstream PR or issue instead of editing the downstream managed block. Keep repo-local README content outside this managed badge block. -->
+
+[![GitHub Stars](https://img.shields.io/github/stars/bright-builds-llc/hydrapool)](https://github.com/bright-builds-llc/hydrapool)
+[![License](https://img.shields.io/github/license/bright-builds-llc/hydrapool?style=flat-square)](./LICENSE)
+[![Rust 1.88.0](https://img.shields.io/badge/Rust-1.88.0-000000?logo=rust&logoColor=white)](https://www.rust-lang.org/)
+[![Bright Builds: Rules](https://raw.githubusercontent.com/bright-builds-llc/bright-builds-rules/main/public/badges/bright-builds-rules-flat.svg)](https://github.com/bright-builds-llc/bright-builds-rules)
+
+<!-- bright-builds-rules-readme-badges:end -->
+
+The Bright Builds fork's [solo split profile](docs/solo-split.md) pays each
+authorized miner directly from their own jobs. Its 2.1% service allocation was
+verified through the Hydrapool v2.7.0 binary on isolated regtest.
+
 [Hydrapool](https://hydrapool.org) is an open Source Bitcoin Mining
 Pool with support for solo mining and PPLNS accounting.
 

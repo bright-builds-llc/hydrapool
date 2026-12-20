@@ -197,11 +197,10 @@ async fn main() -> ExitCode {
             zmq_trigger_rx,
         )
         .await
+            && *exit_receiver_gbt.borrow() == ShutdownReason::None
         {
-            if *exit_receiver_gbt.borrow() == ShutdownReason::None {
-                tracing::error!("Failed to fetch block template. Shutting down. \n {e}");
-                let _ = exit_sender_gbt.send(ShutdownReason::Error);
-            }
+            tracing::error!("Failed to fetch block template. Shutting down. \n {e}");
+            let _ = exit_sender_gbt.send(ShutdownReason::Error);
         }
     });
 
@@ -270,6 +269,7 @@ async fn main() -> ExitCode {
     let notify_tx_for_node = notify_tx.clone();
     let exit_sender_stratum = exit_sender.clone();
     let exit_receiver_stratum = exit_sender.subscribe();
+    let solo_service = stratum_config.fee_address().cloned();
 
     tokio::spawn(async move {
         let mut stratum_server = StratumServerBuilder::default()
@@ -292,6 +292,11 @@ async fn main() -> ExitCode {
             .chain_store_handle(chain_store_handle_for_stratum)
             .wait_for_chain_sync(stratum_config.wait_for_chain_sync)
             .mode(stratum_config.mode)
+            .solo_split(
+                stratum_config.solo_split,
+                stratum_config.fee.unwrap_or_default(),
+                solo_service,
+            )
             .build()
             .await
             .unwrap();
